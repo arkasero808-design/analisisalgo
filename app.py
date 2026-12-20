@@ -1,17 +1,22 @@
 ﻿"""UI Keseluruhan Aplikasi 0/1 Integer Knapsack (Tema Hijau Dinamis)."""
 
+## Import modul pihak ketiga (Pandas & Streamlit)
 import pandas as pd
 import streamlit as st
 
+## Import fungsi perhitungan Greedy dari modul tersendiri (greedy.py)
 from greedy import (
     METODE_GREEDY,
     format_density,
     hitung_density,
     hitung_ringkasan_greedy,
 )
+## Import fungsi perhitungan Dynamic Programming dari modul tersendiri (knapsack.py)
 from knapsack import hitung_knapsack, hitung_ringkasan_dp
+## Import modul UI khusus Animasi Pembelajaran Belanja Natal (ui_animasi.py)
 from ui_animasi import DATA_NATAL, tampilkan_ui_animasi
 
+## Langkah 1: Konfigurasi halaman utama Streamlit (layout penuh se-layar & tanpa sidebar)
 st.set_page_config(
     page_title="Integer Knapsack — Pembelajaran & Optimasi",
     page_icon="🌿",
@@ -19,6 +24,7 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
+## Langkah 2: Menyuntikkan styling CSS kustom bertema Hijau Dinamis dan ukuran full-width 100%
 st.markdown(
     """
     <style>
@@ -300,12 +306,14 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+## Daftar 3 menu utama aplikasi pembelajaran
 DAFTAR_MENU = [
     "📚 Materi Integer Knapsack",
     "🎄 Animasi Pembelajaran (Belanja Natal)",
     "📊 Tabel & Langkah Greedy",
 ]
 
+## Data barang awal (default) untuk kalkulator pada Menu 3
 DATA_DEFAULT = [
     {"Nama barang": "Laptop", "Berat": 3, "Nilai": 9},
     {"Nama barang": "Buku", "Berat": 2, "Nilai": 5},
@@ -313,17 +321,21 @@ DATA_DEFAULT = [
 ]
 
 
+## Langkah 3: Fungsi penghubung UI untuk menjalankan metode Greedy/DP dan memverifikasi keoptimalannya
 def jalankan_metode(nama_metode: str, barang: list[tuple[str, int, int]], kapasitas_tas: int) -> dict:
     """Menjalankan perhitungan Greedy (dari greedy.py) atau DP (dari knapsack.py) dan mengevaluasi keoptimalan."""
+    ## Jalankan algoritma sesuai pilihan pengguna
     if nama_metode == "Dynamic Programming":
         ringkasan = hitung_ringkasan_dp(barang, kapasitas_tas)
     else:
         ringkasan = hitung_ringkasan_greedy(nama_metode, barang, kapasitas_tas)
 
+    ## Hitung solusi eksak Dynamic Programming sebagai pembanding apakah solusi sudah optimal
     indeks_opt, dp_opt = hitung_knapsack(barang, kapasitas_tas)
     profit_optimal = dp_opt[len(barang)][kapasitas_tas]
     berat_optimal = sum(barang[i][1] for i in indeks_opt)
 
+    ## Gabungkan informasi pembanding optimal ke dalam dictionary hasil
     ringkasan.update(
         {
             "profit_optimal": profit_optimal,
@@ -335,11 +347,13 @@ def jalankan_metode(nama_metode: str, barang: list[tuple[str, int, int]], kapasi
     return ringkasan
 
 
+## Langkah 4: Fungsi pemuat preset data (Default / Belanja Natal / Reset) secara bersih ke session_state
 def muat_preset_data(daftar_baris: list[dict], kapasitas_awal: int, metode_awal: str = "Greedy by Density"):
     """Memuat ulang data barang dan kapasitas (K) secara bersih dengan versi widget baru."""
     st.session_state.barang = [dict(baris) for baris in daftar_baris]
     st.session_state.kapasitas = kapasitas_awal
     st.session_state.perbandingan = None
+    ## Naikkan nomor versi key widget agar komponen input di browser ikut diperbarui bersih
     st.session_state.versi_form = st.session_state.get("versi_form", 0) + 1
     st.session_state.versi_editor = st.session_state.get("versi_editor", 0) + 1
     st.session_state.versi_k = st.session_state.get("versi_k", 0) + 1
@@ -348,11 +362,13 @@ def muat_preset_data(daftar_baris: list[dict], kapasitas_awal: int, metode_awal:
     st.session_state.hasil = jalankan_metode(metode_aktif, barang_tuple, kapasitas_awal)
 
 
+## Fungsi pengubah menu aktif saat tombol tab atas ditekan
 def pindah_menu(indeks_menu: int):
     """Berpindah ke menu utama yang dipilih."""
     st.session_state.menu_aktif = DAFTAR_MENU[indeks_menu]
 
 
+## Inisialisasi nilai awal session_state saat aplikasi pertama kali dibuka
 if "menu_aktif" not in st.session_state:
     st.session_state.menu_aktif = DAFTAR_MENU[0]
 
@@ -363,7 +379,7 @@ if "perbandingan" not in st.session_state:
     st.session_state.perbandingan = None
 
 
-# ==================== HERO & TAB MENU ATAS ====================
+## ==================== LANGKAH 5: HEADER HERO & TAB NAVIGASI 3 MENU ====================
 st.markdown(
     """
     <div class="hero">
@@ -392,10 +408,11 @@ for idx_m, label_menu in enumerate(DAFTAR_MENU):
 st.divider()
 
 
-# ==============================================================================
-# MENU 1: MATERI INTEGER KNAPSACK
-# ==============================================================================
+## ==============================================================================
+## LANGKAH 6 — MENU 1: UI MATERI INTEGER KNAPSACK
+## ==============================================================================
 def tampilkan_menu_materi():
+    ## Bagian 6a: Penjelasan konsep dasar 0/1 Integer Knapsack
     st.markdown(
         """
         <div class="materi-card">
@@ -582,9 +599,9 @@ def tampilkan_menu_materi():
             st.rerun()
 
 
-# ==============================================================================
-# MENU 3: TABEL & LANGKAH GREEDY
-# ==============================================================================
+## ==============================================================================
+## LANGKAH 7 — MENU 3: UI TABEL & PENELUSURAN LANGKAH GREEDY
+## ==============================================================================
 def render_tabel_langkah_greedy(langkah_list: list[dict], nama_metode: str, kapasitas_k: int):
     """Merender urutan sorting, tabel iterasi langkah demi langkah Greedy beserta nilai K, dan narasi tiap langkah."""
     aturan_deskripsi = {
@@ -593,6 +610,7 @@ def render_tabel_langkah_greedy(langkah_list: list[dict], nama_metode: str, kapa
         "Greedy by Density": "Barang diurutkan berdasarkan **Rasio Density (`Profit / Berat`) terbesar ke terkecil**.",
     }
 
+    ## Tahap 7a: Tampilkan tabel hasil pengurutan prioritas barang (Sorting)
     st.markdown("#### Tahap 1 — Pengurutan Prioritas Barang (Sorting)")
     st.caption(aturan_deskripsi.get(nama_metode, ""))
 
@@ -611,6 +629,7 @@ def render_tabel_langkah_greedy(langkah_list: list[dict], nama_metode: str, kapa
     )
     st.dataframe(df_urut, hide_index=True, width="stretch")
 
+    ## Tahap 7b: Tampilkan tabel langkah demi langkah pengujian kapasitas K dan keputusan Greedy
     st.markdown(f"#### Tahap 2 — Tabel Langkah demi Langkah Pemilihan Greedy (`K = {kapasitas_k}`)")
     st.caption(
         f"Kapasitas awal Knapsack adalah **K = {kapasitas_k}**. Pada setiap langkah, periksa apakah `Berat <= Sisa K`."
@@ -649,6 +668,7 @@ def render_tabel_langkah_greedy(langkah_list: list[dict], nama_metode: str, kapa
         width="stretch",
     )
 
+    ## Tahap 7c: Tampilkan rincian penjelasan naratif untuk setiap langkah pemeriksaan
     with st.expander(f"📝 Rincian Penjelasan Tiap Langkah Greedy (K = {kapasitas_k})", expanded=True):
         for item in langkah_list:
             kelas = "step-log-item" if item["muat"] else "step-log-item skip"
@@ -672,6 +692,7 @@ def render_tabel_langkah_greedy(langkah_list: list[dict], nama_metode: str, kapa
             )
 
 
+## Fungsi validasi data tabel editor agar input pengguna selalu berupa bilangan bulat valid
 def validasi_editor(dataframe: pd.DataFrame) -> tuple[list[dict], list[dict], list[str]]:
     """Memvalidasi tabel editor tanpa menghapus baris yang sedang diedit."""
     baris_mentah = []
@@ -717,10 +738,12 @@ def validasi_editor(dataframe: pd.DataFrame) -> tuple[list[dict], list[dict], li
     return baris_mentah, baris_valid, errors
 
 
+## Fungsi utama perender halaman Menu 3 (Input Data, Nilai K, Hasil, Langkah Greedy/DP, & Perbandingan)
 def tampilkan_menu_tabel():
     versi_form = st.session_state.setdefault("versi_form", 1)
     versi_editor = st.session_state.setdefault("versi_editor", 1)
 
+    ## Bagian input preset contoh data barang (Default 3 barang atau Belanja Natal 5 barang)
     head_col, preset_col1, preset_col2 = st.columns([2.3, 1.4, 1.5])
     with head_col:
         st.markdown('<div class="section-title">📦 Data Barang dan Kapasitas Knapsack (K)</div>', unsafe_allow_html=True)
@@ -736,6 +759,7 @@ def tampilkan_menu_tabel():
             muat_preset_data(DATA_NATAL, kapasitas_awal=10)
             st.rerun()
 
+    ## Input penentu nilai kapasitas K dan jumlah barang (n)
     inp_cols = st.columns(2)
     with inp_cols[0]:
         kapasitas = st.number_input(
@@ -757,6 +781,7 @@ def tampilkan_menu_tabel():
             key=f"jumlah_barang_input_{versi_form}",
         )
 
+    ## Sesuaikan jumlah baris tabel apabila pengguna mengubah angka Jumlah Barang (n)
     if jumlah_input != len(st.session_state.barang):
         rows_baru = list(st.session_state.barang[:jumlah_input])
         while len(rows_baru) < jumlah_input:
@@ -765,6 +790,7 @@ def tampilkan_menu_tabel():
         versi_editor += 1
         st.session_state.versi_editor = versi_editor
 
+    ## Tampilkan tabel editor interaktif untuk mengubah Nama barang, Berat, dan Nilai (Profit)
     df_barang = pd.DataFrame(st.session_state.barang, columns=["Nama barang", "Berat", "Nilai"])
     edited = st.data_editor(
         df_barang,
@@ -799,6 +825,7 @@ def tampilkan_menu_tabel():
 
     st.session_state.barang = rows_mentah
 
+    ## Pilihan metode algoritma (3 variasi Greedy atau Dynamic Programming) & tombol eksekusi
     st.markdown('<div class="section-title">⚙️ Pilih Metode Algoritma</div>', unsafe_allow_html=True)
     metode_pilihan = st.radio(
         "Metode yang digunakan saat optimasi dan penelusuran langkah",
@@ -819,6 +846,7 @@ def tampilkan_menu_tabel():
 
     barang_sekarang = [(r["Nama barang"], r["Berat"], r["Nilai"]) for r in rows_valid]
 
+    ## Jalankan perhitungan apabila data valid lalu tampilkan metrik hasil & tabel langkah
     if errors:
         for pesan in errors:
             st.error(pesan)
@@ -947,11 +975,13 @@ def tampilkan_menu_tabel():
                 width="stretch",
             )
 
+    ## Bagian perbandingan keempat metode sekaligus (DP vs 3 Greedy) dalam tabel, grafik, dan tab langkah
     st.divider()
     st.markdown('<div class="section-title">📊 Perbandingan Semua Metode Sekaligus</div>', unsafe_allow_html=True)
     st.caption("Jalankan keempat metode pada data yang sama untuk membandingkan hasil akhir serta langkah tiap Greedy.")
     bandingkan = st.button("Bandingkan Semua Metode", width="content")
     if bandingkan:
+        ## Jalankan keempat metode sekaligus apabila seluruh baris data barang valid
         if errors:
             st.session_state.perbandingan = None
         else:
@@ -1015,13 +1045,14 @@ def tampilkan_menu_tabel():
                     render_tabel_langkah_greedy(langkah_g, nama_g, perbandingan["kapasitas"])
 
 
+## Fungsi callback untuk berpindah dari Menu 2 ke Menu 3 sambil memuat 5 barang Natal
 def _buka_data_natal_di_tabel():
     muat_preset_data(DATA_NATAL, kapasitas_awal=10)
     pindah_menu(2)
     st.rerun()
 
 
-# ==================== ROUTER MENU AKTIF ====================
+## ==================== LANGKAH 8: ROUTER PEMANGGIL MENU AKTIF ====================
 if st.session_state.menu_aktif == DAFTAR_MENU[0]:
     tampilkan_menu_materi()
 elif st.session_state.menu_aktif == DAFTAR_MENU[1]:

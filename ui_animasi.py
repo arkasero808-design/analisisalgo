@@ -7,9 +7,11 @@ import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
 
+## Import modul perhitungan Greedy (dari greedy.py) dan Dynamic Programming (dari knapsack.py)
 from greedy import hitung_density, langkah_greedy
 from knapsack import hitung_knapsack
 
+## Daftar 5 data barang bertema Belanja Natal (Nama barang, Berat, dan Nilai/Profit)
 DATA_NATAL = [
     {"Nama barang": "Kue Kering", "Berat": 2, "Nilai": 12},
     {"Nama barang": "Coca-Cola", "Berat": 3, "Nilai": 14},
@@ -19,12 +21,15 @@ DATA_NATAL = [
 ]
 
 
+## Langkah 1: Menyiapkan hasil perhitungan Greedy & DP dari Python untuk dikirim ke komponen animasi
 def siapkan_data_perhitungan_animasi() -> dict:
     """
     Memanggil perhitungan Greedy dari greedy.py (langkah_greedy & hitung_density)
     serta solusi optimal dari knapsack.py (hitung_knapsack) untuk dikirim ke animasi.
     """
+    ## Ubah data barang Natal menjadi list tuple (nama, berat, nilai)
     barang_tuple = [(b["Nama barang"], b["Berat"], b["Nilai"]) for b in DATA_NATAL]
+    ## Petakan kode metode animasi ke nama metode Greedy di greedy.py
     peta_metode = {
         "profit": "Greedy by Profit",
         "weight": "Greedy by Weight",
@@ -32,10 +37,13 @@ def siapkan_data_perhitungan_animasi() -> dict:
     }
 
     per_kapasitas = {}
+    ## Hitung solusi DP dan ketiga metode Greedy untuk setiap kemungkinan kapasitas keranjang (0 s.d. 20 kg)
     for kap in range(0, 21):
+        ## Panggil hitung_knapsack dari knapsack.py sebagai acuan solusi optimal
         indeks_opt, tabel_dp = hitung_knapsack(barang_tuple, kap)
         hasil_greedy = {}
         for kunci, nama_metode in peta_metode.items():
+            ## Panggil langkah_greedy dari greedy.py untuk memperoleh urutan langkah tiap Greedy
             terpilih_g, daftar_langkah = langkah_greedy(barang_tuple, kap, nama_metode)
             hasil_greedy[kunci] = {
                 "finalW": sum(barang_tuple[i][1] for i in terpilih_g),
@@ -54,6 +62,7 @@ def siapkan_data_perhitungan_animasi() -> dict:
                 ],
             }
 
+        ## Simpan hasil optimal DP dan hasil ketiga Greedy untuk kapasitas saat ini
         per_kapasitas[str(kap)] = {
             "dp": {
                 "profit": tabel_dp[len(barang_tuple)][kap],
@@ -63,6 +72,7 @@ def siapkan_data_perhitungan_animasi() -> dict:
             "greedy": hasil_greedy,
         }
 
+    ## Susun metadata kelima barang Natal beserta nilai density dari hitung_density()
     daftar_item = [
         {
             "id": idx,
@@ -76,8 +86,10 @@ def siapkan_data_perhitungan_animasi() -> dict:
     return {"items": daftar_item, "byCap": per_kapasitas}
 
 
+## Langkah 2: Membangun dokumen HTML, CSS, SVG Keranjang, dan JavaScript Animasi Belanja Natal
 def bangun_html_animasi_natal(data_perhitungan: dict | None = None) -> str:
     """Mengembalikan dokumen HTML/CSS/JS dengan visual keranjang anyaman asli & animasi item terbang masuk keranjang."""
+    ## Ambil data perhitungan dari Python lalu serialisasi menjadi JSON agar dibaca langsung oleh animasi
     if data_perhitungan is None:
         data_perhitungan = siapkan_data_perhitungan_animasi()
     json_perhitungan = json.dumps(data_perhitungan)
@@ -1052,7 +1064,7 @@ def bangun_html_animasi_natal(data_perhitungan: dict | None = None) -> str:
 </div>
 
 <script>
-  // Data hasil perhitungan yang dikirim langsung dari Python (greedy.py & knapsack.py)
+  // ## Langkah JS 1: Terima hasil perhitungan JSON yang disuplai langsung dari Python (greedy.py & knapsack.py)
   const PYTHON_DATA = __DATA_PERHITUNGAN_PYTHON__;
   const EMOJI_MAP = ["🍪", "🥤", "🍰", "🧥", "🎄"];
   const ITEMS = PYTHON_DATA.items.map((item, idx) => ({
@@ -1060,6 +1072,7 @@ def bangun_html_animasi_natal(data_perhitungan: dict | None = None) -> str:
     emoji: EMOJI_MAP[idx] || "🎁"
   }));
 
+  // ## Langkah JS 2: Daftar preset skenario kapasitas keranjang (kasus Greedy Tidak Optimal & Optimal)
   const SCENARIOS = [
     { cap: 10, judul: "Kapasitas 10 kg", sub: "Semua Greedy Tidak Optimal" },
     { cap: 11, judul: "Kapasitas 11 kg", sub: "Greedy Density Optimal" },
@@ -1088,7 +1101,7 @@ def bangun_html_animasi_natal(data_perhitungan: dict | None = None) -> str:
   let inFlightGreedyKeys = new Set();
   let showHint = false;
 
-  // Pembangun HTML Keranjang Anyaman Rotan Asli (Gagang Melengkung + Pita Holly + Rongga Dalam + Dinding Anyaman)
+  // ## Langkah JS 3: Fungsi perakit visual SVG Keranjang Anyaman Rotan Asli (gagang, pita holly, rongga dalam, anyaman depan)
   function buildWovenBasketHTML({ wrapId, cavityId, isBig, badgeText, innerHtml }) {
     return `
       <div class="real-basket-wrap" id="${wrapId}">
@@ -1130,7 +1143,7 @@ def bangun_html_animasi_natal(data_perhitungan: dict | None = None) -> str:
     `;
   }
 
-  // Mesin Animasi Parabolik Terbang Masuk / Keluar Keranjang
+  // ## Langkah JS 4: Mesin utama animasi barang terbang membentuk kurva parabola masuk/memantul dari keranjang
   function flyItemArc({ item, fromEl, toEl, mode = "in", duration = 560, onArrive }) {
     if (!fromEl || !toEl) {
       if (onArrive) onArrive();
@@ -1242,7 +1255,7 @@ def bangun_html_animasi_natal(data_perhitungan: dict | None = None) -> str:
     el.classList.add(cls);
   }
 
-  // Membaca hasil perhitungan DP & Greedy yang sudah dihitung oleh modul Python (knapsack.py & greedy.py)
+  // ## Langkah JS 5: Fungsi pembaca hasil perhitungan DP & Greedy yang sudah dihitung dari modul Python
   function solveDP(cap) {
     const rec = PYTHON_DATA.byCap[String(cap)].dp;
     return {
@@ -1304,6 +1317,7 @@ def bangun_html_animasi_natal(data_perhitungan: dict | None = None) -> str:
     });
   }
 
+  // ## Langkah JS 6: Fungsi perender panggung 3 keranjang Greedy beserta status Optimal / Tidak Optimal
   function renderGreedyStage() {
     const opt = solveDP(capacity);
     const stage = document.getElementById("greedyStage");
@@ -1432,7 +1446,7 @@ def bangun_html_animasi_natal(data_perhitungan: dict | None = None) -> str:
     syncIframeHeight();
   }
 
-  // Majukan 1 langkah Greedy disertai animasi terbang dari antrean masuk ke keranjang anyaman masing-masing
+  // ## Langkah JS 7: Majukan 1 langkah pemeriksaan Greedy disertai animasi terbang masuk/memantul di ketiga keranjang
   function advanceGreedyStepWithFlight() {
     if (currentStep >= ITEMS.length) return;
     currentStep += 1;
@@ -1464,6 +1478,7 @@ def bangun_html_animasi_natal(data_perhitungan: dict | None = None) -> str:
     });
   }
 
+  // ## Langkah JS 8: Pemicu animasi terbang masuk/keluar keranjang saat pengguna memilih sendiri item belanjaan Natal
   function toggleUserItemWithAnimation(itemId) {
     const item = ITEMS.find(x => x.id === itemId);
     if (!item) return;
@@ -1517,6 +1532,7 @@ def bangun_html_animasi_natal(data_perhitungan: dict | None = None) -> str:
     }
   }
 
+  // ## Langkah JS 9: Perender rak belanja interaktif & evaluasi otomatis apakah pilihan pengguna sudah Optimal atau belum
   function renderUserInteractive() {
     const opt = solveDP(capacity);
     const shelf = document.getElementById("interactiveShelf");
@@ -1742,18 +1758,23 @@ def bangun_html_animasi_natal(data_perhitungan: dict | None = None) -> str:
 </body>
 </html>
 """
+    ## Sisipkan JSON hasil perhitungan Python ke placeholder di dalam template script animasi
     return html_template.replace("__DATA_PERHITUNGAN_PYTHON__", json_perhitungan)
 
 
+## Langkah 3: Fungsi utama Streamlit untuk menampilkan halaman Menu 2 (UI Animasi Pembelajaran)
 def tampilkan_ui_animasi(on_buka_di_tabel: Callable[[], None] | None = None):
     """Merender seluruh halaman Menu UI Animasi Pembelajaran (Belanja Natal)."""
+    ## Tahap 3a: Siapkan data perhitungan Greedy & DP dari Python lalu bangun HTML animasinya
     data_perhitungan = siapkan_data_perhitungan_animasi()
     html_animasi = bangun_html_animasi_natal(data_perhitungan)
+    ## Tahap 3b: Tampilkan komponen animasi interaktif pada halaman Streamlit
     if hasattr(st, "iframe"):
         st.iframe(html_animasi, width="stretch", height="content")
     else:
         components.html(html_animasi, height=1520, scrolling=True)
 
+    ## Tahap 3c: Tampilkan tabel ringkasan perbandingan kelima skenario kapasitas Belanja Natal
     with st.expander("📋 Ringkasan Perbandingan Skenario Optimal vs Tidak Optimal (5 Belanjaan Natal)"):
         barang_natal_tuple = [(b["Nama barang"], b["Berat"], b["Nilai"]) for b in DATA_NATAL]
         baris_skenario = []
@@ -1790,6 +1811,7 @@ def tampilkan_ui_animasi(on_buka_di_tabel: Callable[[], None] | None = None):
             )
         st.dataframe(pd.DataFrame(baris_skenario), hide_index=True, width="stretch")
 
+    ## Tahap 3d: Tombol pintas untuk memuat kelima barang Natal langsung ke Menu 3 (Tabel & Langkah Greedy)
     if on_buka_di_tabel is not None:
         kol_aksi = st.columns([2.2, 2.8])
         with kol_aksi[0]:
