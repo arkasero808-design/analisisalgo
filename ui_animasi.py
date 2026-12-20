@@ -1,12 +1,13 @@
 """Modul khusus UI Animasi Pembelajaran (Belanja Natal) dengan Keranjang Anyaman & Animasi Terbang Masuk Keranjang."""
 
+import json
 from typing import Callable
 
 import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
 
-from greedy import langkah_greedy
+from greedy import hitung_density, langkah_greedy
 from knapsack import hitung_knapsack
 
 DATA_NATAL = [
@@ -18,9 +19,69 @@ DATA_NATAL = [
 ]
 
 
-def bangun_html_animasi_natal() -> str:
+def siapkan_data_perhitungan_animasi() -> dict:
+    """
+    Memanggil perhitungan Greedy dari greedy.py (langkah_greedy & hitung_density)
+    serta solusi optimal dari knapsack.py (hitung_knapsack) untuk dikirim ke animasi.
+    """
+    barang_tuple = [(b["Nama barang"], b["Berat"], b["Nilai"]) for b in DATA_NATAL]
+    peta_metode = {
+        "profit": "Greedy by Profit",
+        "weight": "Greedy by Weight",
+        "density": "Greedy by Density",
+    }
+
+    per_kapasitas = {}
+    for kap in range(0, 21):
+        indeks_opt, tabel_dp = hitung_knapsack(barang_tuple, kap)
+        hasil_greedy = {}
+        for kunci, nama_metode in peta_metode.items():
+            terpilih_g, daftar_langkah = langkah_greedy(barang_tuple, kap, nama_metode)
+            hasil_greedy[kunci] = {
+                "finalW": sum(barang_tuple[i][1] for i in terpilih_g),
+                "finalP": sum(barang_tuple[i][2] for i in terpilih_g),
+                "steps": [
+                    {
+                        "stepNum": lg["langkah"],
+                        "itemId": lg["indeks_awal"],
+                        "before": lg["sisa_sebelum"],
+                        "fits": lg["muat"],
+                        "after": lg["sisa_sesudah"],
+                        "cumW": lg["berat_kumulatif"],
+                        "cumP": lg["profit_kumulatif"],
+                    }
+                    for lg in daftar_langkah
+                ],
+            }
+
+        per_kapasitas[str(kap)] = {
+            "dp": {
+                "profit": tabel_dp[len(barang_tuple)][kap],
+                "weight": sum(barang_tuple[i][1] for i in indeks_opt),
+                "itemIds": indeks_opt,
+            },
+            "greedy": hasil_greedy,
+        }
+
+    daftar_item = [
+        {
+            "id": idx,
+            "nama": b["Nama barang"],
+            "berat": b["Berat"],
+            "nilai": b["Nilai"],
+            "density": hitung_density(b["Berat"], b["Nilai"]),
+        }
+        for idx, b in enumerate(DATA_NATAL)
+    ]
+    return {"items": daftar_item, "byCap": per_kapasitas}
+
+
+def bangun_html_animasi_natal(data_perhitungan: dict | None = None) -> str:
     """Mengembalikan dokumen HTML/CSS/JS dengan visual keranjang anyaman asli & animasi item terbang masuk keranjang."""
-    return r"""<!DOCTYPE html>
+    if data_perhitungan is None:
+        data_perhitungan = siapkan_data_perhitungan_animasi()
+    json_perhitungan = json.dumps(data_perhitungan)
+    html_template = r"""<!DOCTYPE html>
 <html lang="id">
 <head>
 <meta charset="UTF-8" />
@@ -991,13 +1052,13 @@ def bangun_html_animasi_natal() -> str:
 </div>
 
 <script>
-  const ITEMS = [
-    { id: 0, nama: "Kue Kering",  emoji: "🍪", berat: 2, nilai: 12 },
-    { id: 1, nama: "Coca-Cola",   emoji: "🥤", berat: 3, nilai: 14 },
-    { id: 2, nama: "Bolu",        emoji: "🍰", berat: 4, nilai: 21 },
-    { id: 3, nama: "Baju Natal",  emoji: "🧥", berat: 5, nilai: 25 },
-    { id: 4, nama: "Pohon Natal", emoji: "🎄", berat: 6, nilai: 27 }
-  ].map(item => ({ ...item, density: item.nilai / item.berat }));
+  // Data hasil perhitungan yang dikirim langsung dari Python (greedy.py & knapsack.py)
+  const PYTHON_DATA = __DATA_PERHITUNGAN_PYTHON__;
+  const EMOJI_MAP = ["🍪", "🥤", "🍰", "🧥", "🎄"];
+  const ITEMS = PYTHON_DATA.items.map((item, idx) => ({
+    ...item,
+    emoji: EMOJI_MAP[idx] || "🎁"
+  }));
 
   const SCENARIOS = [
     { cap: 10, judul: "Kapasitas 10 kg", sub: "Semua Greedy Tidak Optimal" },
@@ -1008,24 +1069,9 @@ def bangun_html_animasi_natal() -> str:
   ];
 
   const GREEDY_METHODS = [
-    {
-      key: "profit",
-      nama: "Greedy by Profit",
-      aturan: "Urut Nilai terbesar → terkecil",
-      sorter: (a, b) => (b.nilai - a.nilai) || (a.id - b.id)
-    },
-    {
-      key: "weight",
-      nama: "Greedy by Weight",
-      aturan: "Urut Berat terkecil → terbesar",
-      sorter: (a, b) => (a.berat - b.berat) || (a.id - b.id)
-    },
-    {
-      key: "density",
-      nama: "Greedy by Density",
-      aturan: "Urut Rasio Nilai/Berat terbesar",
-      sorter: (a, b) => (b.density - a.density) || (a.id - b.id)
-    }
+    { key: "profit",  nama: "Greedy by Profit",  aturan: "Urut Nilai terbesar → terkecil" },
+    { key: "weight",  nama: "Greedy by Weight",  aturan: "Urut Berat terkecil → terbesar" },
+    { key: "density", nama: "Greedy by Density", aturan: "Urut Rasio Nilai/Berat terbesar" }
   ];
 
   let capacity = 10;
@@ -1196,56 +1242,28 @@ def bangun_html_animasi_natal() -> str:
     el.classList.add(cls);
   }
 
+  // Membaca hasil perhitungan DP & Greedy yang sudah dihitung oleh modul Python (knapsack.py & greedy.py)
   function solveDP(cap) {
-    const n = ITEMS.length;
-    const dp = Array.from({ length: n + 1 }, () => Array(cap + 1).fill(0));
-    for (let i = 1; i <= n; i++) {
-      const it = ITEMS[i - 1];
-      for (let c = 0; c <= cap; c++) {
-        dp[i][c] = dp[i - 1][c];
-        if (it.berat <= c) {
-          const cand = dp[i - 1][c - it.berat] + it.nilai;
-          if (cand > dp[i][c]) dp[i][c] = cand;
-        }
-      }
-    }
-    const chosen = [];
-    let c = cap;
-    for (let i = n; i >= 1; i--) {
-      if (dp[i][c] !== dp[i - 1][c]) {
-        chosen.push(ITEMS[i - 1]);
-        c -= ITEMS[i - 1].berat;
-      }
-    }
-    chosen.reverse();
-    const totalWeight = chosen.reduce((s, x) => s + x.berat, 0);
-    return { profit: dp[n][cap], weight: totalWeight, items: chosen };
+    const rec = PYTHON_DATA.byCap[String(cap)].dp;
+    return {
+      profit: rec.profit,
+      weight: rec.weight,
+      items: rec.itemIds.map(id => ITEMS[id])
+    };
   }
 
   function simulateGreedy(method, cap) {
-    const ordered = [...ITEMS].sort(method.sorter);
-    let rem = cap;
-    let totalW = 0;
-    let totalP = 0;
-    const steps = ordered.map((item, idx) => {
-      const before = rem;
-      const fits = item.berat <= before;
-      if (fits) {
-        rem -= item.berat;
-        totalW += item.berat;
-        totalP += item.nilai;
-      }
-      return {
-        stepNum: idx + 1,
-        item,
-        before,
-        fits,
-        after: rem,
-        cumW: totalW,
-        cumP: totalP
-      };
-    });
-    return { ordered, steps, finalW: totalW, finalP: totalP };
+    const rec = PYTHON_DATA.byCap[String(cap)].greedy[method.key];
+    const steps = rec.steps.map(st => ({
+      ...st,
+      item: ITEMS[st.itemId]
+    }));
+    return {
+      ordered: steps.map(s => s.item),
+      steps,
+      finalW: rec.finalW,
+      finalP: rec.finalP
+    };
   }
 
   function syncIframeHeight() {
@@ -1724,11 +1742,13 @@ def bangun_html_animasi_natal() -> str:
 </body>
 </html>
 """
+    return html_template.replace("__DATA_PERHITUNGAN_PYTHON__", json_perhitungan)
 
 
 def tampilkan_ui_animasi(on_buka_di_tabel: Callable[[], None] | None = None):
     """Merender seluruh halaman Menu UI Animasi Pembelajaran (Belanja Natal)."""
-    html_animasi = bangun_html_animasi_natal()
+    data_perhitungan = siapkan_data_perhitungan_animasi()
+    html_animasi = bangun_html_animasi_natal(data_perhitungan)
     if hasattr(st, "iframe"):
         st.iframe(html_animasi, width="stretch", height="content")
     else:
