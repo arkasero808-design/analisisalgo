@@ -336,12 +336,13 @@ def jalankan_metode(nama_metode: str, barang: list[tuple[str, int, int]], kapasi
 
 
 def muat_preset_data(daftar_baris: list[dict], kapasitas_awal: int, metode_awal: str = "Greedy by Density"):
-    """Memuat ulang data barang dan kapasitas secara bersih dengan versi widget baru agar browser tidak mengirim state lama."""
+    """Memuat ulang data barang dan kapasitas (K) secara bersih dengan versi widget baru."""
     st.session_state.barang = [dict(baris) for baris in daftar_baris]
     st.session_state.kapasitas = kapasitas_awal
     st.session_state.perbandingan = None
     st.session_state.versi_form = st.session_state.get("versi_form", 0) + 1
     st.session_state.versi_editor = st.session_state.get("versi_editor", 0) + 1
+    st.session_state.versi_k = st.session_state.get("versi_k", 0) + 1
     barang_tuple = [(r["Nama barang"], int(r["Berat"]), int(r["Nilai"])) for r in st.session_state.barang]
     metode_aktif = st.session_state.get("metode_pilihan", metode_awal)
     st.session_state.hasil = jalankan_metode(metode_aktif, barang_tuple, kapasitas_awal)
@@ -584,8 +585,8 @@ def tampilkan_menu_materi():
 # ==============================================================================
 # MENU 3: TABEL & LANGKAH GREEDY
 # ==============================================================================
-def render_tabel_langkah_greedy(langkah_list: list[dict], nama_metode: str):
-    """Merender urutan sorting, tabel iterasi langkah demi langkah Greedy, dan narasi tiap langkah."""
+def render_tabel_langkah_greedy(langkah_list: list[dict], nama_metode: str, kapasitas_k: int):
+    """Merender urutan sorting, tabel iterasi langkah demi langkah Greedy beserta nilai K, dan narasi tiap langkah."""
     aturan_deskripsi = {
         "Greedy by Profit": "Barang diurutkan berdasarkan **Nilai (Profit) terbesar ke terkecil**.",
         "Greedy by Weight": "Barang diurutkan berdasarkan **Berat terkecil (paling ringan) ke terbesar**.",
@@ -601,18 +602,18 @@ def render_tabel_langkah_greedy(langkah_list: list[dict], nama_metode: str):
                 "Prioritas": f"#{item['langkah']}",
                 "Urutan Awal": f"Barang ke-{item['indeks_awal'] + 1}",
                 "Nama Barang": item["nama"],
-                "Berat": item["berat"],
-                "Profit (Nilai)": item["profit"],
-                "Density (Profit/Berat)": format_density(item["density"]),
+                "Berat (w)": item["berat"],
+                "Profit (p)": item["profit"],
+                "Density (p/w)": format_density(item["density"]),
             }
             for item in langkah_list
         ]
     )
     st.dataframe(df_urut, hide_index=True, width="stretch")
 
-    st.markdown("#### Tahap 2 — Tabel Langkah demi Langkah Pemilihan Greedy")
+    st.markdown(f"#### Tahap 2 — Tabel Langkah demi Langkah Pemilihan Greedy (`K = {kapasitas_k}`)")
     st.caption(
-        "Setiap baris merepresentasikan satu langkah pemeriksaan barang menurut urutan prioritas Greedy."
+        f"Kapasitas awal Knapsack adalah **K = {kapasitas_k}**. Pada setiap langkah, periksa apakah `Berat <= Sisa K`."
     )
 
     df_langkah = pd.DataFrame(
@@ -620,13 +621,14 @@ def render_tabel_langkah_greedy(langkah_list: list[dict], nama_metode: str):
             {
                 "Langkah": f"Langkah {item['langkah']}",
                 "Barang Diperiksa": item["nama"],
-                "Berat": item["berat"],
-                "Profit": item["profit"],
+                "Berat (w)": item["berat"],
+                "Profit (p)": item["profit"],
                 "Density": format_density(item["density"]),
-                "Sisa Kapasitas Awal": item["sisa_sebelum"],
-                "Uji Muat (Berat <= Sisa?)": item["uji_kapasitas"],
+                "Kapasitas (K)": kapasitas_k,
+                "Sisa K Awal": item["sisa_sebelum"],
+                "Uji Muat (w <= Sisa K?)": item["uji_kapasitas"],
                 "Keputusan": item["keputusan"],
-                "Sisa Kapasitas Akhir": item["sisa_sesudah"],
+                "Sisa K Akhir": item["sisa_sesudah"],
                 "Berat Kumulatif": item["berat_kumulatif"],
                 "Profit Kumulatif": item["profit_kumulatif"],
             }
@@ -647,23 +649,23 @@ def render_tabel_langkah_greedy(langkah_list: list[dict], nama_metode: str):
         width="stretch",
     )
 
-    with st.expander("📝 Rincian Penjelasan Tiap Langkah Greedy", expanded=True):
+    with st.expander(f"📝 Rincian Penjelasan Tiap Langkah Greedy (K = {kapasitas_k})", expanded=True):
         for item in langkah_list:
             kelas = "step-log-item" if item["muat"] else "step-log-item skip"
             ikon = "✅" if item["muat"] else "❌"
             tindakan = (
-                f"<b>DIAMBIL</b> → Sisa kapasitas menjadi <b>{item['sisa_sesudah']}</b>, "
-                f"akumulasi profit = <b>{item['profit_kumulatif']}</b>."
+                f"<b>DIAMBIL</b> → Sisa kapasitas <b>K</b> menjadi <b>{item['sisa_sesudah']}</b> "
+                f"(<code>{item['sisa_sebelum']} - {item['berat']}</code>), akumulasi profit = <b>{item['profit_kumulatif']}</b>."
                 if item["muat"]
-                else f"<b>DILEWATI</b> karena berat barang ({item['berat']}) melebihi sisa kapasitas ({item['sisa_sebelum']}). "
-                f"Sisa kapasitas tetap <b>{item['sisa_sesudah']}</b>."
+                else f"<b>DILEWATI</b> karena berat barang ({item['berat']}) melebihi sisa <b>K</b> ({item['sisa_sebelum']}). "
+                f"Sisa <b>K</b> tetap <b>{item['sisa_sesudah']}</b>."
             )
             st.markdown(
                 f"""
                 <div class="{kelas}">
                   {ikon} <b>Langkah {item['langkah']} — {item['nama']}</b>
                   (Berat: <b>{item['berat']}</b>, Profit: <b>{item['profit']}</b>, Density: <b>{format_density(item['density'])}</b>)<br>
-                  Pemeriksaan kapasitas: <code>{item['uji_kapasitas']}</code> → {tindakan}
+                  Uji terhadap sisa <b>K</b>: <code>{item['uji_kapasitas']}</code> → {tindakan}
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -715,39 +717,52 @@ def validasi_editor(dataframe: pd.DataFrame) -> tuple[list[dict], list[dict], li
     return baris_mentah, baris_valid, errors
 
 
+def _sinkron_k_atas():
+    vk = st.session_state.get("versi_k", 1)
+    st.session_state.kapasitas = int(st.session_state[f"k_atas_{vk}"])
+    st.session_state.versi_k = vk + 1
+
+
+def _sinkron_k_hitung():
+    vk = st.session_state.get("versi_k", 1)
+    st.session_state.kapasitas = int(st.session_state[f"k_hitung_{vk}"])
+    st.session_state.versi_k = vk + 1
+
+
 def tampilkan_menu_tabel():
     versi_form = st.session_state.setdefault("versi_form", 1)
     versi_editor = st.session_state.setdefault("versi_editor", 1)
+    versi_k = st.session_state.setdefault("versi_k", 1)
 
-    head_col, preset_col1, preset_col2 = st.columns([2.4, 1.3, 1.5])
+    head_col, preset_col1, preset_col2 = st.columns([2.3, 1.4, 1.5])
     with head_col:
-        st.markdown('<div class="section-title">📦 Data Barang dan Kapasitas</div>', unsafe_allow_html=True)
-        st.caption("Edit nama, berat, dan nilai langsung pada tabel atau muat preset contoh.")
+        st.markdown('<div class="section-title">📦 Data Barang dan Kapasitas Knapsack (K)</div>', unsafe_allow_html=True)
+        st.caption("Tentukan nilai kapasitas K serta edit nama, berat, dan nilai barang langsung pada tabel.")
     with preset_col1:
         st.write("")
-        if st.button("📂 Preset Default (3 Barang)", width="stretch"):
+        if st.button("📂 Preset Default (3 Barang, K = 5)", width="stretch"):
             muat_preset_data(DATA_DEFAULT, kapasitas_awal=5)
             st.rerun()
     with preset_col2:
         st.write("")
-        if st.button("🎄 Preset Belanja Natal (5 Barang)", width="stretch"):
+        if st.button("🎄 Preset Belanja Natal (5 Barang, K = 10)", width="stretch"):
             muat_preset_data(DATA_NATAL, kapasitas_awal=10)
             st.rerun()
 
     inp_cols = st.columns(2)
     with inp_cols[0]:
-        kapasitas = st.number_input(
-            "Kapasitas maksimum tas / keranjang",
+        st.number_input(
+            "🎯 Nilai K — Kapasitas Maksimum Tas / Keranjang",
             min_value=0,
             step=1,
             value=int(st.session_state.kapasitas),
-            key=f"input_kapasitas_{versi_form}",
+            key=f"k_atas_{versi_k}",
+            on_change=_sinkron_k_atas,
         )
-        st.session_state.kapasitas = int(kapasitas)
 
     with inp_cols[1]:
         jumlah_input = st.number_input(
-            "Jumlah barang",
+            "📦 Jumlah Barang (n)",
             min_value=0,
             max_value=100,
             step=1,
@@ -797,17 +812,30 @@ def tampilkan_menu_tabel():
 
     st.session_state.barang = rows_mentah
 
-    st.markdown('<div class="section-title">⚙️ Pilih Metode Algoritma</div>', unsafe_allow_html=True)
-    metode_pilihan = st.radio(
-        "Metode yang digunakan saat optimasi dan penelusuran langkah",
-        [*METODE_GREEDY, "Dynamic Programming"],
-        horizontal=True,
-        key="metode_pilihan",
-    )
+    st.markdown('<div class="section-title">⚙️ Pengaturan Perhitungan Greedy & Nilai Kapasitas (K)</div>', unsafe_allow_html=True)
+    pengaturan_cols = st.columns([1.15, 2.55])
+    with pengaturan_cols[0]:
+        st.number_input(
+            "🎯 Tentukan Nilai K (Kapasitas Hitung Greedy)",
+            min_value=0,
+            step=1,
+            value=int(st.session_state.kapasitas),
+            key=f"k_hitung_{versi_k}",
+            on_change=_sinkron_k_hitung,
+        )
+    with pengaturan_cols[1]:
+        metode_pilihan = st.radio(
+            "Pilih Metode Algoritma",
+            [*METODE_GREEDY, "Dynamic Programming"],
+            horizontal=True,
+            key="metode_pilihan",
+        )
 
-    aksi = st.columns([1.6, 1, 4.4])
+    kapasitas = int(st.session_state.kapasitas)
+
+    aksi = st.columns([1.8, 1, 4.2])
     with aksi[0]:
-        hitung = st.button("Hitung & Tampilkan Langkah", type="primary", width="stretch")
+        hitung = st.button(f"Hitung & Tampilkan Langkah (K = {kapasitas})", type="primary", width="stretch")
     with aksi[1]:
         reset = st.button("Reset", width="stretch")
 
@@ -840,8 +868,8 @@ def tampilkan_menu_tabel():
         ringkasan = st.columns(6)
         ringkasan[0].metric("Total Profit", hasil["profit"])
         ringkasan[1].metric("Profit Optimal (DP)", hasil["profit_optimal"])
-        ringkasan[2].metric("Total Berat", f"{hasil['berat']} / {hasil['kapasitas']}")
-        ringkasan[3].metric("Sisa Kapasitas", hasil["sisa"])
+        ringkasan[2].metric("Total Berat / K", f"{hasil['berat']} / {hasil['kapasitas']}")
+        ringkasan[3].metric("Sisa Kapasitas (Sisa K)", hasil["sisa"])
         ringkasan[4].metric("Status Solusi", "Optimal ✅" if hasil["apakah_optimal"] else "Belum Optimal ⚠️")
         ringkasan[5].metric("Waktu Eksekusi", f"{hasil['waktu_ms']:.4f} ms")
 
@@ -865,11 +893,11 @@ def tampilkan_menu_tabel():
         st.divider()
         if hasil["langkah_greedy"] is not None:
             st.markdown(
-                f'<div class="section-title">🪜 Langkah-Langkah Proses {hasil["metode"]}</div>',
+                f'<div class="section-title">🪜 Langkah-Langkah Proses {hasil["metode"]} (K = {hasil["kapasitas"]})</div>',
                 unsafe_allow_html=True,
             )
             if hasil["langkah_greedy"]:
-                render_tabel_langkah_greedy(hasil["langkah_greedy"], hasil["metode"])
+                render_tabel_langkah_greedy(hasil["langkah_greedy"], hasil["metode"], hasil["kapasitas"])
             else:
                 st.info("Belum ada data barang untuk ditelusuri.")
         elif hasil["dp"] is not None:
@@ -1010,7 +1038,7 @@ def tampilkan_menu_tabel():
             with tab_ui:
                 langkah_g = metode_map[nama_g]["langkah_greedy"]
                 if langkah_g:
-                    render_tabel_langkah_greedy(langkah_g, nama_g)
+                    render_tabel_langkah_greedy(langkah_g, nama_g, perbandingan["kapasitas"])
 
 
 def _buka_data_natal_di_tabel():
