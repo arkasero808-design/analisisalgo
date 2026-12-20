@@ -717,22 +717,9 @@ def validasi_editor(dataframe: pd.DataFrame) -> tuple[list[dict], list[dict], li
     return baris_mentah, baris_valid, errors
 
 
-def _sinkron_k_atas():
-    vk = st.session_state.get("versi_k", 1)
-    st.session_state.kapasitas = int(st.session_state[f"k_atas_{vk}"])
-    st.session_state.versi_k = vk + 1
-
-
-def _sinkron_k_hitung():
-    vk = st.session_state.get("versi_k", 1)
-    st.session_state.kapasitas = int(st.session_state[f"k_hitung_{vk}"])
-    st.session_state.versi_k = vk + 1
-
-
 def tampilkan_menu_tabel():
     versi_form = st.session_state.setdefault("versi_form", 1)
     versi_editor = st.session_state.setdefault("versi_editor", 1)
-    versi_k = st.session_state.setdefault("versi_k", 1)
 
     head_col, preset_col1, preset_col2 = st.columns([2.3, 1.4, 1.5])
     with head_col:
@@ -751,14 +738,14 @@ def tampilkan_menu_tabel():
 
     inp_cols = st.columns(2)
     with inp_cols[0]:
-        st.number_input(
+        kapasitas = st.number_input(
             "🎯 Nilai K — Kapasitas Maksimum Tas / Keranjang",
             min_value=0,
             step=1,
             value=int(st.session_state.kapasitas),
-            key=f"k_atas_{versi_k}",
-            on_change=_sinkron_k_atas,
+            key=f"input_kapasitas_{versi_form}",
         )
+        st.session_state.kapasitas = int(kapasitas)
 
     with inp_cols[1]:
         jumlah_input = st.number_input(
@@ -812,30 +799,17 @@ def tampilkan_menu_tabel():
 
     st.session_state.barang = rows_mentah
 
-    st.markdown('<div class="section-title">⚙️ Pengaturan Perhitungan Greedy & Nilai Kapasitas (K)</div>', unsafe_allow_html=True)
-    pengaturan_cols = st.columns([1.15, 2.55])
-    with pengaturan_cols[0]:
-        st.number_input(
-            "🎯 Tentukan Nilai K (Kapasitas Hitung Greedy)",
-            min_value=0,
-            step=1,
-            value=int(st.session_state.kapasitas),
-            key=f"k_hitung_{versi_k}",
-            on_change=_sinkron_k_hitung,
-        )
-    with pengaturan_cols[1]:
-        metode_pilihan = st.radio(
-            "Pilih Metode Algoritma",
-            [*METODE_GREEDY, "Dynamic Programming"],
-            horizontal=True,
-            key="metode_pilihan",
-        )
-
-    kapasitas = int(st.session_state.kapasitas)
+    st.markdown('<div class="section-title">⚙️ Pilih Metode Algoritma</div>', unsafe_allow_html=True)
+    metode_pilihan = st.radio(
+        "Metode yang digunakan saat optimasi dan penelusuran langkah",
+        [*METODE_GREEDY, "Dynamic Programming"],
+        horizontal=True,
+        key="metode_pilihan",
+    )
 
     aksi = st.columns([1.8, 1, 4.2])
     with aksi[0]:
-        hitung = st.button(f"Hitung & Tampilkan Langkah (K = {kapasitas})", type="primary", width="stretch")
+        hitung = st.button(f"Hitung & Tampilkan Langkah (K = {int(kapasitas)})", type="primary", width="stretch")
     with aksi[1]:
         reset = st.button("Reset", width="stretch")
 
